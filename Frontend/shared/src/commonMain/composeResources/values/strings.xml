@@ -1,0 +1,14 @@
+<resources>
+    <string name="home_title">Основа проекта</string>
+    <string name="open_diagnostics">Открыть диагностику</string>
+    <string name="diagnostics_title">Диагностика</string>
+    <string name="back">На главный экран</string>
+    <string name="saved_count">Сохранено: %1$d</string>
+    <string name="retry">Повторить чтение</string>
+    <string name="read_error">Не удалось прочитать данные.</string>
+    <string name="write_error">Не удалось сохранить данные.</string>
+    <string name="saving">Сохраняем…</string>
+    <string name="increment">Прибавить 1</string>
+    <string name="reset">Сбросить счётчик</string>
+    <string name="elapsed_seconds">Тиков: %1$d</string>
+</resources>
