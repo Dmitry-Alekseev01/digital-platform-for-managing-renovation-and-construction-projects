@@ -50,7 +50,7 @@ internal fun DiagnosticsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             TextButton(onClick = onBack, modifier = Modifier.testTag("diagnostics_back")) {
-                Text(stringResource(Res.string.back))
+                Text(stringResource(Res.string.go_back))
             }
             when {
                 state.isLoading -> CircularProgressIndicator()
