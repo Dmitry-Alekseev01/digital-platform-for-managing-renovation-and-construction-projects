@@ -4,12 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.supikashi.diplom.core.designsystem.*
 import com.supikashi.diplom.resources.*
@@ -33,6 +36,7 @@ internal fun ShowcaseScreen(onBack: () -> Unit) {
         scrollState = if (tab == 0) samplesScroll else tokensScroll,
     ) {
         if (tab == 0) {
+            TextFieldSamples()
             val roles = listOf(stringResource(Res.string.customer), stringResource(Res.string.worker))
             SectionTitle(stringResource(Res.string.project_card))
             AppCard {
@@ -59,6 +63,28 @@ internal fun ShowcaseScreen(onBack: () -> Unit) {
             }
         } else TokenSamples()
     }
+}
+
+@Composable
+private fun TextFieldSamples() {
+    val email = remember { TextFieldState() }
+    val password = remember { TextFieldState() }
+    val emailError = if (email.text.isNotEmpty() && '@' !in email.text) {
+        stringResource(Res.string.sample_email_error)
+    } else null
+
+    SectionTitle(stringResource(Res.string.text_fields))
+    AppTextField(
+        state = email,
+        label = stringResource(Res.string.email),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+        errorMessage = emailError,
+    )
+    AppTextField(
+        state = password,
+        label = stringResource(Res.string.password),
+        isPassword = true,
+    )
 }
 
 @Composable

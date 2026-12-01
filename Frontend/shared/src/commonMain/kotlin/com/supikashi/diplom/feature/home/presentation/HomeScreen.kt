@@ -6,13 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.supikashi.diplom.core.designsystem.*
-import com.supikashi.diplom.getPlatform
 import com.supikashi.diplom.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun HomeScreen(onLogout: () -> Unit, onOpenDiagnostics: () -> Unit) {
-    FoundationLayout(title = stringResource(Res.string.home_title), overline = getPlatform().name) {
+internal fun HomeScreen(displayName: String, onLogout: () -> Unit, onOpenDiagnostics: () -> Unit) {
+    FoundationLayout(title = stringResource(Res.string.home_title), overline = displayName) {
         SecondaryButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(Res.string.logout))
         }
@@ -29,6 +28,6 @@ internal fun HomeScreen(onLogout: () -> Unit, onOpenDiagnostics: () -> Unit) {
 @Composable
 private fun HomeScreenPreview() {
     DiplomTheme {
-        HomeScreen(onLogout = {}, onOpenDiagnostics = {})
+        HomeScreen(displayName = "Анна", onLogout = {}, onOpenDiagnostics = {})
     }
 }

@@ -65,10 +65,12 @@ internal fun AppIconButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val palette = LocalPalette.current
     Surface(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.size(Space.x12).semantics { role = Role.Button },
         shape = CircleShape,
         color = palette.actionSurface,

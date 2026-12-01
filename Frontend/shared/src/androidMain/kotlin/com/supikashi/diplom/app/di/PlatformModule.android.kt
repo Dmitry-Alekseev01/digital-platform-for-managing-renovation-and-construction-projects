@@ -1,12 +1,13 @@
 package com.supikashi.diplom.app.di
 
 import android.content.Context
-import com.supikashi.diplom.app.session.DEMO_SESSION_KEY
-import com.supikashi.diplom.app.session.DemoSessionStore
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.supikashi.diplom.app.database.AppDatabase
 import com.supikashi.diplom.app.database.DATABASE_NAME
+import com.supikashi.diplom.feature.auth.data.local.AndroidSessionStore
+import com.supikashi.diplom.feature.auth.data.local.SessionStore
+import java.io.File
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -19,14 +20,8 @@ internal fun createDatabaseBuilder(context: Context): RoomDatabase.Builder<AppDa
 }
 
 internal actual val platformModule = module {
-    single<DemoSessionStore> {
-        val preferences = androidContext().getSharedPreferences("auth_demo", Context.MODE_PRIVATE)
-        object : DemoSessionStore {
-            override fun isActive() = preferences.getBoolean(DEMO_SESSION_KEY, false)
-            override fun setActive(active: Boolean) {
-                check(preferences.edit().putBoolean(DEMO_SESSION_KEY, active).commit())
-            }
-        }
+    single<SessionStore> {
+        AndroidSessionStore(File(androidContext().noBackupFilesDir, "session-v1.bin"), "diplom.session.v1")
     }
     single { createDatabaseBuilder(androidContext()) }
 }

@@ -14,15 +14,28 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.supikashi.diplom.core.designsystem.*
-import com.supikashi.diplom.getPlatform
+import com.supikashi.diplom.platformName
 import com.supikashi.diplom.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun DiagnosticsRoute(onBack: () -> Unit, onShowcase: () -> Unit, viewModel: DiagnosticsViewModel = koinViewModel()) {
+internal fun DiagnosticsRoute(
+    onBack: () -> Unit,
+    onShowcase: () -> Unit,
+    onOpenMockInbox: () -> Unit,
+    viewModel: DiagnosticsViewModel = koinViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    DiagnosticsScreen(state, onBack, onShowcase, viewModel::increment, viewModel::reset, viewModel::retry)
+    DiagnosticsScreen(
+        state = state,
+        onBack = onBack,
+        onShowcase = onShowcase,
+        onOpenMockInbox = onOpenMockInbox,
+        onIncrement = viewModel::increment,
+        onReset = viewModel::reset,
+        onRetry = viewModel::retry,
+    )
 }
 
 @Composable
@@ -30,16 +43,18 @@ internal fun DiagnosticsScreen(
     state: DiagnosticsUiState,
     onBack: () -> Unit,
     onShowcase: () -> Unit,
+    onOpenMockInbox: () -> Unit,
     onIncrement: () -> Unit,
     onReset: () -> Unit,
     onRetry: () -> Unit,
 ) {
     FoundationLayout(
         title = stringResource(Res.string.diagnostics_title),
-        overline = getPlatform().name,
+        overline = platformName,
         headerAction = { AppIconButton(Res.drawable.chevron_back, stringResource(Res.string.go_back), onBack, Modifier.testTag("diagnostics_back")) },
     ) {
         SecondaryButton(onClick = onShowcase) { Text(stringResource(Res.string.showcase)) }
+        SecondaryButton(onClick = onOpenMockInbox) { Text(stringResource(Res.string.mock_inbox_title)) }
         when {
             state.isLoading -> CircularProgressIndicator()
             state.savedCount != null -> {
@@ -95,6 +110,7 @@ private fun DiagnosticsScreenPreview() {
             state = DiagnosticsUiState(isLoading = false, savedCount = 12, elapsedSeconds = 36),
             onBack = {},
             onShowcase = {},
+            onOpenMockInbox = {},
             onIncrement = {},
             onReset = {},
             onRetry = {},

@@ -1,16 +1,15 @@
 package com.supikashi.diplom.app.di
 
-import com.supikashi.diplom.app.session.DEMO_SESSION_KEY
-import com.supikashi.diplom.app.session.DemoSessionStore
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.supikashi.diplom.app.database.AppDatabase
 import com.supikashi.diplom.app.database.DATABASE_NAME
+import com.supikashi.diplom.feature.auth.data.local.KeychainSessionStore
+import com.supikashi.diplom.feature.auth.data.local.SessionStore
 import kotlinx.cinterop.ExperimentalForeignApi
 import org.koin.dsl.module
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
 
 @OptIn(ExperimentalForeignApi::class)
@@ -27,13 +26,6 @@ internal fun createDatabaseBuilder(): RoomDatabase.Builder<AppDatabase> {
 }
 
 internal actual val platformModule = module {
-    single<DemoSessionStore> {
-        object : DemoSessionStore {
-            override fun isActive() = NSUserDefaults.standardUserDefaults.boolForKey(DEMO_SESSION_KEY)
-            override fun setActive(active: Boolean) {
-                NSUserDefaults.standardUserDefaults.setBool(active, forKey = DEMO_SESSION_KEY)
-            }
-        }
-    }
+    single<SessionStore> { KeychainSessionStore("com.supikashi.diplom.auth") }
     single { createDatabaseBuilder() }
 }

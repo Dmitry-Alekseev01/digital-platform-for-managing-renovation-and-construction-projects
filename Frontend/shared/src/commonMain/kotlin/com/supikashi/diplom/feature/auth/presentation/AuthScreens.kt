@@ -1,82 +1,49 @@
 package com.supikashi.diplom.feature.auth.presentation
 
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import com.supikashi.diplom.core.designsystem.*
-import com.supikashi.diplom.getPlatform
-import com.supikashi.diplom.resources.*
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.supikashi.diplom.core.designsystem.AppIconButton
+import com.supikashi.diplom.core.designsystem.LocalPalette
+import com.supikashi.diplom.resources.Res
+import com.supikashi.diplom.resources.chevron_back
+import com.supikashi.diplom.resources.go_back
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun LoginScreen(onRegister: () -> Unit, onRecover: () -> Unit, onDemoLogin: () -> Unit, onOpenDiagnostics: () -> Unit) {
-    AuthDestinationScreen(Res.string.login_title) {
-        PrimaryButton(onClick = onDemoLogin, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(Res.string.demo_login))
-        }
-        SecondaryButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(Res.string.open_register))
-        }
-        SecondaryButton(onClick = onRecover, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(Res.string.open_recovery))
-        }
-        SecondaryButton(onClick = onOpenDiagnostics) { Text(stringResource(Res.string.diagnostics_title)) }
+internal fun OnAuthFieldEdit(state: TextFieldState, onEdit: () -> Unit) {
+    val callback by rememberUpdatedState(onEdit)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text }
+            .distinctUntilChanged { previous, current -> previous.contentEquals(current) }
+            .drop(1)
+            .collect { callback() }
     }
 }
 
 @Composable
-private fun AuthDestinationScreen(
-    title: StringResource,
-    onBack: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit = {},
-) {
-    FoundationLayout(
-        title = stringResource(title),
-        overline = getPlatform().name,
-        headerAction = onBack?.let { back ->
-            { AppIconButton(Res.drawable.chevron_back, stringResource(Res.string.go_back), back) }
-        },
-        content = content,
+internal fun AuthErrorText(message: StringResource) {
+    Text(
+        text = stringResource(message),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = LocalPalette.current.error,
+        style = MaterialTheme.typography.bodyMedium,
     )
 }
 
 @Composable
-internal fun RegisterScreen(onBack: () -> Unit, onDemoRegister: () -> Unit) {
-    AuthDestinationScreen(Res.string.register_title, onBack) {
-        SecondaryButton(onClick = onDemoRegister) {
-            Text(stringResource(Res.string.demo_register))
-        }
-    }
-}
-
-@Composable
-internal fun RecoveryScreen(onBack: () -> Unit) {
-    AuthDestinationScreen(Res.string.recovery_title, onBack)
-}
-
-@ScreenPreview
-@Composable
-private fun LoginScreenPreview() {
-    DiplomTheme {
-        LoginScreen(onRegister = {}, onRecover = {}, onDemoLogin = {}, onOpenDiagnostics = {})
-    }
-}
-
-@ScreenPreview
-@Composable
-private fun RegisterScreenPreview() {
-    DiplomTheme {
-        RegisterScreen(onBack = {}, onDemoRegister = {})
-    }
-}
-
-@ScreenPreview
-@Composable
-private fun RecoveryScreenPreview() {
-    DiplomTheme {
-        RecoveryScreen(onBack = {})
-    }
+internal fun AuthBackButton(onBack: () -> Unit) {
+    AppIconButton(Res.drawable.chevron_back, stringResource(Res.string.go_back), onBack)
 }
