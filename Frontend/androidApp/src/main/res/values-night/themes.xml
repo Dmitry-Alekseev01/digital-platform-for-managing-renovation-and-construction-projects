@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Diplom" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#1A1513</item>
+    </style>
+</resources>

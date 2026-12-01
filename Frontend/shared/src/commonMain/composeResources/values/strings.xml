@@ -19,4 +19,27 @@
     <string name="open_register">Зарегистрироваться</string>
     <string name="open_recovery">Восстановить доступ</string>
     <string name="go_back">Назад</string>
+    <string name="showcase">Компоненты</string>
+    <string name="samples">Образцы</string>
+    <string name="tokens">Шкалы</string>
+    <string name="customer">Заказчик</string>
+    <string name="worker">Исполнитель</string>
+    <string name="project_card">Карточка проекта</string>
+    <string name="sample_project">Ремонт квартиры</string>
+    <string name="profile_type">Тип профиля</string>
+    <string name="apply_role">Применить роль</string>
+    <string name="reset_sample">Сбросить настройки</string>
+    <string name="unsave">Убрать из избранного</string>
+    <string name="save_sample">В избранное</string>
+    <string name="palette">Палитра</string>
+    <string name="color_brand">Акцент</string>
+    <string name="color_page">Фон экрана</string>
+    <string name="color_action">Подложка</string>
+    <string name="color_text">Основной текст</string>
+    <string name="color_outline">Контур поверхности</string>
+    <string name="color_selected">Выбранный элемент</string>
+    <string name="color_error">Ошибка</string>
+    <string name="typography">Типографика</string>
+    <string name="spacing">Отступы</string>
+    <string name="no_role">Роль не выбрана</string>
 </resources>

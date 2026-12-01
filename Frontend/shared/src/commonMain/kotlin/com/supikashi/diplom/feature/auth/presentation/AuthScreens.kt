@@ -1,18 +1,11 @@
 package com.supikashi.diplom.feature.auth.presentation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.supikashi.diplom.core.designsystem.FoundationHeader
-import com.supikashi.diplom.core.designsystem.FoundationLayout
+import com.supikashi.diplom.core.designsystem.*
 import com.supikashi.diplom.getPlatform
 import com.supikashi.diplom.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -21,35 +14,69 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun LoginScreen(onRegister: () -> Unit, onRecover: () -> Unit, onDemoLogin: () -> Unit, onOpenDiagnostics: () -> Unit) {
     AuthDestinationScreen(Res.string.login_title) {
-        FilledTonalButton(onClick = onDemoLogin, modifier = Modifier.fillMaxWidth()) {
+        PrimaryButton(onClick = onDemoLogin, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(Res.string.demo_login))
         }
-        FilledTonalButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) {
+        SecondaryButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(Res.string.open_register))
         }
-        TextButton(onClick = onRecover, modifier = Modifier.fillMaxWidth()) {
+        SecondaryButton(onClick = onRecover, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(Res.string.open_recovery))
         }
-        TextButton(onClick = onOpenDiagnostics) { Text(stringResource(Res.string.diagnostics_title)) }
+        SecondaryButton(onClick = onOpenDiagnostics) { Text(stringResource(Res.string.diagnostics_title)) }
     }
 }
 
 @Composable
-internal fun AuthDestinationScreen(
+private fun AuthDestinationScreen(
     title: StringResource,
     onBack: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    FoundationLayout {
-        FoundationHeader(title = stringResource(title), overline = getPlatform().name)
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            content()
-            if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(Res.string.go_back))
-            }
+    FoundationLayout(
+        title = stringResource(title),
+        overline = getPlatform().name,
+        headerAction = onBack?.let { back ->
+            { AppIconButton(Res.drawable.chevron_back, stringResource(Res.string.go_back), back) }
+        },
+        content = content,
+    )
+}
+
+@Composable
+internal fun RegisterScreen(onBack: () -> Unit, onDemoRegister: () -> Unit) {
+    AuthDestinationScreen(Res.string.register_title, onBack) {
+        SecondaryButton(onClick = onDemoRegister) {
+            Text(stringResource(Res.string.demo_register))
         }
+    }
+}
+
+@Composable
+internal fun RecoveryScreen(onBack: () -> Unit) {
+    AuthDestinationScreen(Res.string.recovery_title, onBack)
+}
+
+@ScreenPreview
+@Composable
+private fun LoginScreenPreview() {
+    DiplomTheme {
+        LoginScreen(onRegister = {}, onRecover = {}, onDemoLogin = {}, onOpenDiagnostics = {})
+    }
+}
+
+@ScreenPreview
+@Composable
+private fun RegisterScreenPreview() {
+    DiplomTheme {
+        RegisterScreen(onBack = {}, onDemoRegister = {})
+    }
+}
+
+@ScreenPreview
+@Composable
+private fun RecoveryScreenPreview() {
+    DiplomTheme {
+        RecoveryScreen(onBack = {})
     }
 }
