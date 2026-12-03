@@ -11,6 +11,7 @@ skip = ["migrations/versions"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-v --cov=app --cov-report=term-missing"
 
 [tool.coverage.run]
