@@ -13,3 +13,4 @@ htmlcov
 .idea
 README.md
 .github
+*.py[cod]
