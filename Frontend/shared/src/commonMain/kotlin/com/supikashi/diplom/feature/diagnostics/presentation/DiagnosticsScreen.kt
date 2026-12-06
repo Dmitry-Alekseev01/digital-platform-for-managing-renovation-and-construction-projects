@@ -23,7 +23,7 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun DiagnosticsRoute(
     onBack: () -> Unit,
     onShowcase: () -> Unit,
-    onOpenMockInbox: () -> Unit,
+    onOpenMockInbox: (() -> Unit)?,
     viewModel: DiagnosticsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -35,6 +35,7 @@ internal fun DiagnosticsRoute(
         onIncrement = viewModel::increment,
         onReset = viewModel::reset,
         onRetry = viewModel::retry,
+        serverControls = { AuthServerControls() },
     )
 }
 
@@ -43,10 +44,11 @@ internal fun DiagnosticsScreen(
     state: DiagnosticsUiState,
     onBack: () -> Unit,
     onShowcase: () -> Unit,
-    onOpenMockInbox: () -> Unit,
+    onOpenMockInbox: (() -> Unit)?,
     onIncrement: () -> Unit,
     onReset: () -> Unit,
     onRetry: () -> Unit,
+    serverControls: @Composable () -> Unit = {},
 ) {
     FoundationLayout(
         title = stringResource(Res.string.diagnostics_title),
@@ -54,7 +56,10 @@ internal fun DiagnosticsScreen(
         headerAction = { AppIconButton(Res.drawable.chevron_back, stringResource(Res.string.go_back), onBack, Modifier.testTag("diagnostics_back")) },
     ) {
         SecondaryButton(onClick = onShowcase) { Text(stringResource(Res.string.showcase)) }
-        SecondaryButton(onClick = onOpenMockInbox) { Text(stringResource(Res.string.mock_inbox_title)) }
+        onOpenMockInbox?.let { openInbox ->
+            SecondaryButton(onClick = openInbox) { Text(stringResource(Res.string.mock_inbox_title)) }
+        }
+        serverControls()
         when {
             state.isLoading -> CircularProgressIndicator()
             state.savedCount != null -> {

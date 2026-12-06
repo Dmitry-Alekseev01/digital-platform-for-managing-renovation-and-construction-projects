@@ -21,6 +21,7 @@
     <string name="login_invalid_email">Введите корректный email</string>
     <string name="login_required_password">Введите пароль</string>
     <string name="login_invalid_credentials">Неверный email или пароль</string>
+    <string name="login_account_restricted">Доступ к аккаунту ограничен</string>
     <string name="auth_request_failed">Не удалось выполнить запрос. Попробуйте ещё раз.</string>
     <string name="auth_session_write_failed">Не удалось сохранить сессию. Попробуйте войти ещё раз.</string>
     <string name="auth_validation_failed">Не удалось проверить данные. Проверьте поля и попробуйте ещё раз.</string>
@@ -47,6 +48,14 @@
     <string name="reset_password_invalid_link">Ссылка недействительна или устарела.</string>
     <string name="reset_password_request_new">Запросить новую ссылку</string>
     <string name="mock_inbox_title">Тестовая почта</string>
+    <string name="auth_server_mock">Mock</string>
+    <string name="auth_server_real">Real</string>
+    <string name="auth_server_active">Активный сервер: %1$s</string>
+    <string name="auth_server_url">Адрес API</string>
+    <string name="auth_server_invalid_url">Укажи HTTPS-адрес API или локальный HTTP-адрес симулятора</string>
+    <string name="auth_server_save">Сохранить сервер</string>
+    <string name="auth_server_save_failed">Не удалось сохранить сервер</string>
+    <string name="auth_server_restart">Закрой и снова открой приложение, чтобы переключить сервер</string>
     <string name="mock_inbox_empty">Писем пока нет.</string>
     <string name="mock_inbox_load_failed">Не удалось загрузить письма.</string>
     <string name="mock_inbox_open_link">Открыть ссылку</string>

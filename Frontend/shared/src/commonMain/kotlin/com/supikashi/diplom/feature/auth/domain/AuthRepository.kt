@@ -26,6 +26,7 @@ internal enum class AuthField { DisplayName, Email, Password, Role }
 internal sealed interface LoginResult {
     data object Success : LoginResult
     data object InvalidCredentials : LoginResult
+    data object AccountRestricted : LoginResult
     data class InvalidFields(val fields: Set<AuthField>) : LoginResult
     data object RequestFailed : LoginResult
     data object SessionWriteFailed : LoginResult

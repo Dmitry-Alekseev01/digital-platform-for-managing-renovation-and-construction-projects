@@ -12,14 +12,18 @@ import io.ktor.http.HttpStatusCode
 
 internal suspend fun HttpResponse.loginError(): LoginResult = when (status) {
     HttpStatusCode.Unauthorized -> LoginResult.InvalidCredentials
+    HttpStatusCode.Forbidden -> if (body<ApiErrorDto>().code == "forbidden") {
+        LoginResult.AccountRestricted
+    } else unexpectedStatus()
     HttpStatusCode.UnprocessableEntity -> LoginResult.InvalidFields(authFields())
     else -> unexpectedStatus()
 }
 
 internal suspend fun HttpResponse.registerError(): RegisterResult = when (status) {
-    HttpStatusCode.Conflict -> if (body<ApiErrorDto>().code == "email_already_registered") {
-        RegisterResult.EmailInUse
-    } else RegisterResult.Conflict
+    HttpStatusCode.Conflict -> when (body<ApiErrorDto>().code) {
+        "email_already_registered", "resource_conflict" -> RegisterResult.EmailInUse
+        else -> RegisterResult.Conflict
+    }
     HttpStatusCode.UnprocessableEntity -> RegisterResult.InvalidFields(authFields())
     else -> unexpectedStatus()
 }

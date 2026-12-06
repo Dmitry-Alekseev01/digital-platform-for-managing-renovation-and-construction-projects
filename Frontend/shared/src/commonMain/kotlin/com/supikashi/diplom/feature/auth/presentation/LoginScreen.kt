@@ -50,7 +50,7 @@ internal data class LoginUiState(
 @Composable
 internal fun LoginRoute(
     onRegister: () -> Unit,
-    onRecover: () -> Unit,
+    onRecover: (() -> Unit)?,
     onOpenDiagnostics: () -> Unit,
     viewModel: LoginViewModel = koinViewModel(),
 ) {
@@ -77,7 +77,7 @@ internal fun LoginScreen(
     state: LoginUiState,
     onSubmit: (email: String, password: String) -> Unit,
     onRegister: () -> Unit,
-    onRecover: () -> Unit,
+    onRecover: (() -> Unit)?,
     onOpenDiagnostics: () -> Unit,
 ) {
     FoundationLayout(title = stringResource(Res.string.login_title)) {
@@ -114,8 +114,10 @@ internal fun LoginScreen(
             SecondaryButton(onClick = onRegister, modifier = Modifier.fillMaxWidth(), enabled = !state.isSubmitting) {
                 Text(stringResource(Res.string.open_register))
             }
-            SecondaryButton(onClick = onRecover, modifier = Modifier.fillMaxWidth(), enabled = !state.isSubmitting) {
-                Text(stringResource(Res.string.open_recovery))
+            onRecover?.let { recover ->
+                SecondaryButton(onClick = recover, modifier = Modifier.fillMaxWidth(), enabled = !state.isSubmitting) {
+                    Text(stringResource(Res.string.open_recovery))
+                }
             }
         }
         SecondaryButton(onClick = onOpenDiagnostics, enabled = !state.isSubmitting) {
