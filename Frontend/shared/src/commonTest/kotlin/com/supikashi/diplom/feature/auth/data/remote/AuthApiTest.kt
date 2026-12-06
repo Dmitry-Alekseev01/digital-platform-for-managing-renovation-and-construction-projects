@@ -44,6 +44,23 @@ class AuthApiTest {
             assertEquals(RegisterResult.Conflict, register())
             body = """{"code":"email_already_registered","message":"Conflict"}"""
             assertEquals(RegisterResult.EmailInUse, register())
+            body = """{"code":"resource_conflict","message":"Conflict"}"""
+            assertEquals(RegisterResult.EmailInUse, register())
+        }
+    }
+
+    @Test
+    fun loginReportsARestrictedServerAccount() = runTest {
+        createMockHttpClient("https://api.example.test/api/v1/") {
+            addHandler {
+                respond(
+                    """{"code":"forbidden","message":"Account restricted"}""",
+                    HttpStatusCode.Forbidden,
+                    headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            }
+        }.use { client ->
+            assertEquals(LoginResult.AccountRestricted, rejected(AuthApi(client).login("test@example.com", "password")))
         }
     }
 

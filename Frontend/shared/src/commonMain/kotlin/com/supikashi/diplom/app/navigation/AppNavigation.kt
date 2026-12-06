@@ -15,6 +15,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultTransitionSpec
+import com.supikashi.diplom.app.di.AuthServerSettings
 import com.supikashi.diplom.app.session.SessionCheckingScreen
 import com.supikashi.diplom.app.session.LoginAccessNotice
 import com.supikashi.diplom.app.session.SessionViewModel
@@ -30,10 +31,16 @@ import com.supikashi.diplom.feature.showcase.presentation.ShowcaseScreen
 import com.supikashi.diplom.resources.Res
 import com.supikashi.diplom.resources.logout_failed
 import com.supikashi.diplom.resources.saved_login_unavailable
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun AppNavigation(passwordResetLinks: PasswordResetLinks, viewModel: SessionViewModel = koinViewModel()) {
+internal fun AppNavigation(
+    passwordResetLinks: PasswordResetLinks,
+    viewModel: SessionViewModel = koinViewModel(),
+    serverSettings: AuthServerSettings = koinInject(),
+) {
+    val isMock = !serverSettings.active.useReal
     val session by viewModel.state.collectAsStateWithLifecycle()
     val backStack = remember(session) {
         val root = when (session) {
@@ -47,7 +54,7 @@ internal fun AppNavigation(passwordResetLinks: PasswordResetLinks, viewModel: Se
     }
 
     val resetLink = passwordResetLinks.active.collectAsStateWithLifecycle().value
-        .takeIf { session == SessionState.Guest || session is SessionState.Active }
+        .takeIf { isMock && (session == SessionState.Guest || session is SessionState.Active) }
 
     fun open(route: AppRoute) {
         if (backStack.lastOrNull() != route) backStack.add(route)
@@ -103,7 +110,7 @@ internal fun AppNavigation(passwordResetLinks: PasswordResetLinks, viewModel: Se
             entry<AppRoute.Login> {
                 LoginRoute(
                     onRegister = { open(AppRoute.Register) },
-                    onRecover = { open(AppRoute.Recovery) },
+                    onRecover = if (isMock) ({ open(AppRoute.Recovery) }) else null,
                     onOpenDiagnostics = { open(AppRoute.Diagnostics) },
                 )
             }
@@ -128,7 +135,7 @@ internal fun AppNavigation(passwordResetLinks: PasswordResetLinks, viewModel: Se
                 DiagnosticsRoute(
                     onBack = goBack,
                     onShowcase = { open(AppRoute.Showcase) },
-                    onOpenMockInbox = { open(AppRoute.MockInbox) },
+                    onOpenMockInbox = if (isMock) ({ open(AppRoute.MockInbox) }) else null,
                 )
             }
             entry<AppRoute.MockInbox> {

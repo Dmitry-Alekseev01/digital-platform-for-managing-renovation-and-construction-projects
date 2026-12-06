@@ -10,6 +10,7 @@ import com.supikashi.diplom.resources.Res
 import com.supikashi.diplom.resources.auth_request_failed
 import com.supikashi.diplom.resources.auth_session_write_failed
 import com.supikashi.diplom.resources.auth_validation_failed
+import com.supikashi.diplom.resources.login_account_restricted
 import com.supikashi.diplom.resources.login_invalid_credentials
 import com.supikashi.diplom.resources.login_invalid_email
 import com.supikashi.diplom.resources.login_required_password
@@ -47,6 +48,7 @@ internal class LoginViewModel(private val repository: AuthRepository) : ViewMode
             mutableState.value = when (val result = repository.login(address, password)) {
                 LoginResult.Success -> return@launch
                 LoginResult.InvalidCredentials -> LoginUiState(error = Res.string.login_invalid_credentials)
+                LoginResult.AccountRestricted -> LoginUiState(error = Res.string.login_account_restricted)
                 is LoginResult.InvalidFields -> fieldErrors(result.fields)
                 LoginResult.SessionWriteFailed -> LoginUiState(error = Res.string.auth_session_write_failed)
                 LoginResult.RequestFailed -> LoginUiState(error = Res.string.auth_request_failed)

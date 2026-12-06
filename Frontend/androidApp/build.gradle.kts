@@ -1,3 +1,4 @@
+import java.net.URI
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -51,5 +52,22 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val authBaseUrl = providers.gradleProperty("AUTH_BASE_URL").orElse("").map { value ->
+            val baseUrl = value.trim()
+            require(baseUrl.isNotEmpty()) { "Set AUTH_BASE_URL to the HTTPS address of the auth API for release builds." }
+            val uri = URI.create(baseUrl)
+            require(
+                uri.scheme.equals("https", ignoreCase = true) && uri.host != null &&
+                    uri.userInfo == null && uri.query == null && uri.fragment == null &&
+                    (uri.port == -1 || uri.port in 1..65535),
+            ) { "AUTH_BASE_URL must be an HTTPS URL without credentials, a query, or a fragment." }
+            baseUrl
+        }
+        variant.manifestPlaceholders.put("authBaseUrl", authBaseUrl)
     }
 }
