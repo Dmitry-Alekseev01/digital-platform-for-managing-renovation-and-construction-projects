@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.supikashi.diplom.app.database.AppDatabase
 import com.supikashi.diplom.app.database.DATABASE_NAME
+import com.supikashi.diplom.feature.auth.data.local.KeychainSessionStore
+import com.supikashi.diplom.feature.auth.data.local.SessionStore
 import kotlinx.cinterop.ExperimentalForeignApi
 import org.koin.dsl.module
 import platform.Foundation.NSApplicationSupportDirectory
@@ -24,5 +26,6 @@ internal fun createDatabaseBuilder(): RoomDatabase.Builder<AppDatabase> {
 }
 
 internal actual val platformModule = module {
+    single<SessionStore> { KeychainSessionStore("com.supikashi.diplom.auth") }
     single { createDatabaseBuilder() }
 }

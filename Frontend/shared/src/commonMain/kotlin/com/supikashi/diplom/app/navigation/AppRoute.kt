@@ -1,13 +1,25 @@
 package com.supikashi.diplom.app.navigation
 
 import androidx.navigation3.runtime.NavKey
-import kotlinx.serialization.Serializable
 
-@Serializable
 internal sealed interface AppRoute : NavKey {
-    @Serializable
+    data object Checking : AppRoute
+
+    data object SessionUnavailable : AppRoute
+
+    data object LogoutFailed : AppRoute
+
     data object Home : AppRoute
 
-    @Serializable
     data object Diagnostics : AppRoute
+
+    data object MockInbox : AppRoute
+
+    data object Showcase : AppRoute
+
+    data object Login : AppRoute
+
+    data object Register : AppRoute
+
+    data object Recovery : AppRoute
 }
