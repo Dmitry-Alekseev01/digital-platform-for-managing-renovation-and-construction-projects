@@ -8,7 +8,7 @@ on:
 jobs:
   lint-and-migrate:
     runs-on: ubuntu-latest
-    
+
     defaults:
       run:
         working-directory: Backend
@@ -48,8 +48,11 @@ jobs:
       - name: Check migrations apply cleanly
         run: alembic upgrade head
 
+      - name: Run tests
+        run: pytest
+
       - name: Lint
         run: |
-          flake8 app migrations --exclude=migrations/versions
-          black --check app migrations
-          isort --check-only app migrations
+          flake8 app migrations tests --exclude=migrations/versions
+          black --check app migrations tests
+          isort --check-only app migrations tests

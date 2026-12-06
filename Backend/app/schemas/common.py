@@ -32,3 +32,10 @@ class ValidationErrorResponse(CamelModel):
     code: str = "validation_error"
     message: str = "Проверьте корректность переданных данных"
     errors: List[ValidationErrorItem]
+
+
+class Pagination(CamelModel):
+    page: int = Field(ge=1)
+    page_size: int = Field(alias="pageSize", ge=1)
+    total: int = Field(ge=0)
+    total_pages: int = Field(alias="totalPages", ge=0)

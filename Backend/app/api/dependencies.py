@@ -11,6 +11,7 @@ from app.core.security import decode_token
 from app.db.session import get_db
 from app.models.enums import UserRole, UserStatus
 from app.models.user import User
+from app.repositories.project_repository import ProjectRepository
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -49,3 +50,7 @@ def require_roles(*roles: UserRole) -> Callable[[User], User]:
         return current_user
 
     return role_checker
+
+
+def get_project_repository(db: AsyncSession = Depends(get_db)) -> ProjectRepository:
+    return ProjectRepository(db)

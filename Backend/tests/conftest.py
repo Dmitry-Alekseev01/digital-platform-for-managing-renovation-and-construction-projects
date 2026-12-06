@@ -1,7 +1,7 @@
 import os
 import uuid
-from datetime import datetime
-from typing import Any, Dict, Generator, Optional
+from datetime import datetime, timezone
+from typing import Any, Dict, Generator, List, Optional, Tuple
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +13,10 @@ def pytest_configure() -> None:
     os.environ.setdefault("POSTGRES_USER", "test")
     os.environ.setdefault("POSTGRES_PASSWORD", "test")
     os.environ.setdefault("POSTGRES_DB", "test_db")
+
+
+def utcnow_naive() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class FakeResult:
@@ -35,7 +39,7 @@ class FakeAsyncSession:
             if obj.id is None:
                 obj.id = uuid.uuid4()
             if obj.created_at is None:
-                obj.created_at = datetime.utcnow()
+                obj.created_at = utcnow_naive()
             self.users_by_id[obj.id] = obj
 
     async def commit(self) -> None:
@@ -48,7 +52,7 @@ class FakeAsyncSession:
             if obj.id is None:
                 obj.id = uuid.uuid4()
             if obj.created_at is None:
-                obj.created_at = datetime.utcnow()
+                obj.created_at = utcnow_naive()
 
     async def execute(self, stmt: Any) -> FakeResult:
         if isinstance(stmt, TextClause):
@@ -70,13 +74,102 @@ class FakeAsyncSession:
         return FakeResult(None)
 
 
+class InMemoryProjectRepository:
+    def __init__(self, fake_db: FakeAsyncSession) -> None:
+        self.fake_db = fake_db
+        self.items: Dict[uuid.UUID, Any] = {}
+        self.media_items: Dict[uuid.UUID, Any] = {}
+        self.response_counts: Dict[uuid.UUID, int] = {}
+
+    async def create(self, project: Any) -> Any:
+        if project.id is None:
+            project.id = uuid.uuid4()
+        now = utcnow_naive()
+        if project.created_at is None:
+            project.created_at = now
+        if project.updated_at is None:
+            project.updated_at = now
+        self.items[project.id] = project
+        return project
+
+    async def save(self, project: Any) -> Any:
+        self.items[project.id] = project
+        return project
+
+    async def get_by_id(self, project_id: uuid.UUID) -> Optional[Any]:
+        return self.items.get(project_id)
+
+    async def list_by_participant(
+        self,
+        *,
+        user_id: uuid.UUID,
+        as_customer: bool,
+        status_filter: Optional[Any],
+        page: int,
+        page_size: int,
+    ) -> Tuple[List[Any], int]:
+        filtered = [
+            p
+            for p in self.items.values()
+            if (p.customer_id == user_id if as_customer else p.contractor_id == user_id)
+            and (status_filter is None or p.status == status_filter)
+        ]
+        filtered.sort(key=lambda p: p.created_at, reverse=True)
+        total = len(filtered)
+        start = (page - 1) * page_size
+        return filtered[start : start + page_size], total
+
+    async def list_available(
+        self,
+        *,
+        search: Optional[str],
+        page: int,
+        page_size: int,
+    ) -> Tuple[List[Any], int]:
+        from app.models.enums import ProjectStatus
+
+        q = search.strip().lower() if search else None
+        filtered = [
+            p
+            for p in self.items.values()
+            if p.status == ProjectStatus.PUBLISHED
+            and (q is None or q in p.title.lower() or q in p.description.lower())
+        ]
+        filtered.sort(key=lambda p: p.created_at, reverse=True)
+        total = len(filtered)
+        start = (page - 1) * page_size
+        return filtered[start : start + page_size], total
+
+    async def get_response_counts(self, project_ids: List[uuid.UUID]) -> Dict[uuid.UUID, int]:
+        return {pid: self.response_counts.get(pid, 0) for pid in project_ids}
+
+    async def get_users_map(self, user_ids: List[uuid.UUID]) -> Dict[uuid.UUID, Any]:
+        return {
+            uid: self.fake_db.users_by_id[uid]
+            for uid in user_ids
+            if uid in self.fake_db.users_by_id
+        }
+
+    async def get_media_map(self, media_ids: List[uuid.UUID]) -> Dict[uuid.UUID, Any]:
+        return {mid: self.media_items[mid] for mid in media_ids if mid in self.media_items}
+
+
 @pytest.fixture()
 def fake_db() -> FakeAsyncSession:
     return FakeAsyncSession()
 
 
 @pytest.fixture()
-def client(fake_db: FakeAsyncSession) -> Generator[TestClient, None, None]:
+def fake_project_repo(fake_db: FakeAsyncSession) -> InMemoryProjectRepository:
+    return InMemoryProjectRepository(fake_db)
+
+
+@pytest.fixture()
+def client(
+    fake_db: FakeAsyncSession,
+    fake_project_repo: InMemoryProjectRepository,
+) -> Generator[TestClient, None, None]:
+    from app.api.dependencies import get_project_repository
     from app.db.session import get_db
     from app.main import create_app
 
@@ -86,6 +179,8 @@ def client(fake_db: FakeAsyncSession) -> Generator[TestClient, None, None]:
         yield fake_db
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_project_repository] = lambda: fake_project_repo
+
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -111,7 +206,7 @@ def add_test_user(
         display_name=display_name,
         role=UserRole(role),
         status=UserStatus(status),
-        created_at=datetime.utcnow(),
+        created_at=utcnow_naive(),
     )
     fake_db.add(user)
     return user
