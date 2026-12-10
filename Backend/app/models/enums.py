@@ -57,3 +57,9 @@ class PlanChangeStatus(str, enum.Enum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
+
+
+class ServicePricingType(str, enum.Enum):
+    FIXED = "fixed"
+    FROM = "from"
+    AGREE = "agree"
