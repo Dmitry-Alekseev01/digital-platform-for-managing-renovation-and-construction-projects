@@ -230,6 +230,15 @@ def test_refresh_tokens_success_and_failures(
     assert suspended_resp.status_code == 403
 
 
+def test_refresh_token_with_non_uuid_subject_unauthorized(client: TestClient) -> None:
+    bad_refresh = create_refresh_token("not-a-uuid")
+    resp = client.post(
+        "/api/v1/auth/refresh",
+        json={"refreshToken": bad_refresh},
+    )
+    assert resp.status_code == 401
+
+
 def test_logout_requires_auth_and_accepts_optional_body(
     client: TestClient,
     registered_customer: dict,

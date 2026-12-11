@@ -266,6 +266,211 @@ class InMemoryMasterRepository:
         return self.completed_works.get(master_id, [])
 
 
+class InMemoryResponseRepository:
+    def __init__(
+        self,
+        fake_db: FakeAsyncSession,
+        fake_project_repo: InMemoryProjectRepository,
+    ) -> None:
+        self.fake_db = fake_db
+        self.fake_project_repo = fake_project_repo
+        self.items: Dict[uuid.UUID, Any] = {}
+        self.review_stats: Dict[uuid.UUID, Tuple[int, Optional[float]]] = {}
+
+    async def create(self, response: Any) -> Any:
+        if response.id is None:
+            response.id = uuid.uuid4()
+        if response.created_at is None:
+            response.created_at = utcnow_naive()
+        self.items[response.id] = response
+        pid = response.project_id
+        self.fake_project_repo.response_counts[pid] = sum(
+            1 for r in self.items.values() if r.project_id == pid
+        )
+        return response
+
+    async def get_by_id(self, response_id: uuid.UUID) -> Optional[Any]:
+        return self.items.get(response_id)
+
+    async def get_by_project_and_contractor(
+        self,
+        project_id: uuid.UUID,
+        contractor_id: uuid.UUID,
+    ) -> Optional[Any]:
+        return next(
+            (
+                r
+                for r in self.items.values()
+                if r.project_id == project_id and r.contractor_id == contractor_id
+            ),
+            None,
+        )
+
+    async def list_for_project(
+        self,
+        *,
+        project_id: uuid.UUID,
+        status_filter: Optional[Any],
+        page: int,
+        page_size: int,
+    ) -> Tuple[List[Any], int]:
+        filtered = [
+            r
+            for r in self.items.values()
+            if r.project_id == project_id and (status_filter is None or r.status == status_filter)
+        ]
+        filtered.sort(key=lambda r: r.created_at, reverse=True)
+        total = len(filtered)
+        start = (page - 1) * page_size
+        return filtered[start : start + page_size], total
+
+    async def list_for_contractor(
+        self,
+        *,
+        contractor_id: uuid.UUID,
+        status_filter: Optional[Any],
+        page: int,
+        page_size: int,
+    ) -> Tuple[List[Any], int]:
+        filtered = [
+            r
+            for r in self.items.values()
+            if r.contractor_id == contractor_id
+            and (status_filter is None or r.status == status_filter)
+        ]
+        filtered.sort(key=lambda r: r.created_at, reverse=True)
+        total = len(filtered)
+        start = (page - 1) * page_size
+        return filtered[start : start + page_size], total
+
+    async def select_contractor(
+        self,
+        *,
+        project: Any,
+        selected_response: Any,
+        updated_at: datetime,
+    ) -> Any:
+        from app.models.enums import ProjectStatus, ResponseStatus
+
+        project.contractor_id = selected_response.contractor_id
+        project.status = ProjectStatus.CONTRACTOR_SELECTED
+        project.updated_at = updated_at
+        selected_response.status = ResponseStatus.SELECTED
+        for resp in self.items.values():
+            if resp.project_id == project.id and resp.id != selected_response.id:
+                resp.status = ResponseStatus.NOT_SELECTED
+        return project
+
+    async def get_users_map(self, user_ids: List[uuid.UUID]) -> Dict[uuid.UUID, Any]:
+        return {
+            uid: self.fake_db.users_by_id[uid]
+            for uid in user_ids
+            if uid in self.fake_db.users_by_id
+        }
+
+    async def get_review_stats(
+        self,
+        contractor_ids: List[uuid.UUID],
+    ) -> Dict[uuid.UUID, Tuple[int, Optional[float]]]:
+        return {cid: self.review_stats[cid] for cid in contractor_ids if cid in self.review_stats}
+
+
+class InMemoryPlanRepository:
+    def __init__(self) -> None:
+        self.plans: Dict[uuid.UUID, Any] = {}
+        self.report_counts: Dict[uuid.UUID, int] = {}
+
+    async def list_by_project(self, project_id: uuid.UUID) -> List[Any]:
+        items = [p for p in self.plans.values() if p.project_id == project_id]
+        items.sort(key=lambda p: p.version)
+        return items
+
+    async def get_by_id(self, plan_id: uuid.UUID) -> Optional[Any]:
+        return self.plans.get(plan_id)
+
+    async def get_max_version(self, project_id: uuid.UUID) -> int:
+        versions = [p.version for p in self.plans.values() if p.project_id == project_id]
+        return max(versions, default=0)
+
+    async def create_plan(
+        self,
+        *,
+        plan: Any,
+        stages: List[Any],
+        supersede_revision_requested: bool,
+    ) -> Any:
+        from app.models.enums import PlanStatus
+
+        if supersede_revision_requested:
+            for existing in self.plans.values():
+                if (
+                    existing.project_id == plan.project_id
+                    and existing.status == PlanStatus.REVISION_REQUESTED
+                ):
+                    existing.status = PlanStatus.SUPERSEDED
+
+        if plan.id is None:
+            plan.id = uuid.uuid4()
+        if plan.created_at is None:
+            plan.created_at = utcnow_naive()
+        for st in stages:
+            if st.id is None:
+                st.id = uuid.uuid4()
+            st.plan_id = plan.id
+        plan.stages = list(stages)
+        self.plans[plan.id] = plan
+        return plan
+
+    async def replace_draft_plan(
+        self,
+        *,
+        plan: Any,
+        new_stages: List[Any],
+    ) -> Any:
+        for st in new_stages:
+            if st.id is None:
+                st.id = uuid.uuid4()
+            st.plan_id = plan.id
+        plan.stages = list(new_stages)
+        self.plans[plan.id] = plan
+        return plan
+
+    async def submit_plan(
+        self,
+        *,
+        plan: Any,
+        project: Any,
+        now: datetime,
+    ) -> Any:
+        from app.models.enums import PlanStatus, ProjectStatus
+
+        plan.status = PlanStatus.SUBMITTED
+        plan.submitted_at = now
+        project.status = ProjectStatus.PLAN_APPROVAL
+        project.updated_at = now
+        return plan
+
+    async def decide_plan(
+        self,
+        *,
+        plan: Any,
+        project: Any,
+        new_plan_status: Any,
+        new_project_status: Any,
+        comment: Optional[str],
+        now: datetime,
+    ) -> Any:
+        plan.status = new_plan_status
+        plan.decided_at = now
+        plan.decision_comment = comment
+        project.status = new_project_status
+        project.updated_at = now
+        return plan
+
+    async def get_stage_report_counts(self, stage_ids: List[uuid.UUID]) -> Dict[uuid.UUID, int]:
+        return {sid: self.report_counts.get(sid, 0) for sid in stage_ids}
+
+
 @pytest.fixture()
 def fake_db() -> FakeAsyncSession:
     return FakeAsyncSession()
@@ -282,12 +487,32 @@ def fake_master_repo(fake_db: FakeAsyncSession) -> InMemoryMasterRepository:
 
 
 @pytest.fixture()
+def fake_response_repo(
+    fake_db: FakeAsyncSession,
+    fake_project_repo: InMemoryProjectRepository,
+) -> InMemoryResponseRepository:
+    return InMemoryResponseRepository(fake_db, fake_project_repo)
+
+
+@pytest.fixture()
+def fake_plan_repo() -> InMemoryPlanRepository:
+    return InMemoryPlanRepository()
+
+
+@pytest.fixture()
 def client(
     fake_db: FakeAsyncSession,
     fake_project_repo: InMemoryProjectRepository,
     fake_master_repo: InMemoryMasterRepository,
+    fake_response_repo: InMemoryResponseRepository,
+    fake_plan_repo: InMemoryPlanRepository,
 ) -> Generator[TestClient, None, None]:
-    from app.api.dependencies import get_master_repository, get_project_repository
+    from app.api.dependencies import (
+        get_master_repository,
+        get_plan_repository,
+        get_project_repository,
+        get_response_repository,
+    )
     from app.db.session import get_db
     from app.main import create_app
 
@@ -299,6 +524,8 @@ def client(
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_project_repository] = lambda: fake_project_repo
     app.dependency_overrides[get_master_repository] = lambda: fake_master_repo
+    app.dependency_overrides[get_response_repository] = lambda: fake_response_repo
+    app.dependency_overrides[get_plan_repository] = lambda: fake_plan_repo
 
     with TestClient(app) as test_client:
         yield test_client

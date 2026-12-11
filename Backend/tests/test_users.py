@@ -56,6 +56,12 @@ def test_get_me_auth_errors(
     assert deleted_resp.status_code == 401
 
 
+def test_get_me_non_uuid_subject_unauthorized(client: TestClient) -> None:
+    bad_token = create_access_token("not-a-uuid", "customer")
+    resp = client.get("/api/v1/users/me", headers=auth_headers(bad_token))
+    assert resp.status_code == 401
+
+
 def test_patch_me_updates_display_name_and_validates(
     client: TestClient,
     registered_customer: dict,
