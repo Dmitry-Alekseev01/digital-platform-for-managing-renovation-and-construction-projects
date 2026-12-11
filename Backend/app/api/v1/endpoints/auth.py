@@ -63,7 +63,5 @@ async def logout(
     payload: LogoutRequest | None = Body(default=None),
     _: User = Depends(get_current_user),
 ) -> None:
-    # На этапе базовой реализации JWT является stateless;
-    # отзыв refresh-токена будет добавлен при подключении Redis.
     _ = payload
     return None

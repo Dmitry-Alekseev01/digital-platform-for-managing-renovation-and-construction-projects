@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 
-from app.models.enums import UserRole
+from app.models.enums import UserRole, UserStatus
 from tests.conftest import FakeAsyncSession, InMemoryMasterRepository, add_test_user, auth_headers
 
 
@@ -16,10 +16,8 @@ def test_master_onboarding_and_become_master_from_customer(
     contr_headers = auth_headers(registered_contractor["accessToken"])
     cust_headers = auth_headers(registered_customer["accessToken"])
 
-    # Profile not yet created -> 404
     assert client.get("/api/v1/masters/me/profile", headers=contr_headers).status_code == 404
 
-    # Cannot create service before filling master profile -> 409
     no_profile_svc = client.post(
         "/api/v1/masters/me/services",
         headers=contr_headers,
@@ -34,7 +32,6 @@ def test_master_onboarding_and_become_master_from_customer(
     )
     assert no_profile_svc.status_code == 409
 
-    # Moderator cannot become a master -> 403
     add_test_user(
         fake_db,
         email="mod-master@example.com",
@@ -52,7 +49,6 @@ def test_master_onboarding_and_become_master_from_customer(
     )
     assert mod_attempt.status_code == 403
 
-    # Customer clicks "Become a master" -> role upgrades to contractor
     become = client.put(
         "/api/v1/masters/me/profile",
         headers=cust_headers,
@@ -86,7 +82,6 @@ def test_master_services_crud_pricing_and_visibility(
         json={"displayName": "Иван Петров", "city": "Москва", "about": "Электрик"},
     )
 
-    # fixed without price -> 422
     bad_fixed = client.post(
         "/api/v1/masters/me/services",
         headers=headers,
@@ -100,7 +95,6 @@ def test_master_services_crud_pricing_and_visibility(
     )
     assert bad_fixed.status_code == 422
 
-    # Create fixed service ("Замена розетки")
     s1 = client.post(
         "/api/v1/masters/me/services",
         headers=headers,
@@ -119,7 +113,6 @@ def test_master_services_crud_pricing_and_visibility(
     assert s1_data["price"] == "900.00" or float(s1_data["price"]) == 900
     assert s1_data["isHidden"] is False
 
-    # Create "agree" service ("Замена выключателя")
     s2 = client.post(
         "/api/v1/masters/me/services",
         headers=headers,
@@ -135,15 +128,12 @@ def test_master_services_crud_pricing_and_visibility(
     assert s2.status_code == 201
     assert s2.json()["price"] is None
 
-    # Own list has both services
     own_list = client.get("/api/v1/masters/me/services", headers=headers)
     assert own_list.status_code == 200
     assert len(own_list.json()) == 2
 
-    # Customer cannot access master-only service endpoints -> 403
     assert client.get("/api/v1/masters/me/services", headers=other_headers).status_code == 403
 
-    # Edit service -> switch pricing from agree to fixed without price -> 422
     s2_id = s2.json()["id"]
     bad_patch = client.patch(
         f"/api/v1/masters/me/services/{s2_id}",
@@ -152,7 +142,6 @@ def test_master_services_crud_pricing_and_visibility(
     )
     assert bad_patch.status_code == 422
 
-    # Valid edit
     good_patch = client.patch(
         f"/api/v1/masters/me/services/{s2_id}",
         headers=headers,
@@ -161,7 +150,6 @@ def test_master_services_crud_pricing_and_visibility(
     assert good_patch.status_code == 200
     assert good_patch.json()["pricing"] == "from"
 
-    # Hide service from catalog, verify own list still shows it, public catalog hides it
     s1_id = s1_data["id"]
     hidden = client.patch(
         f"/api/v1/masters/me/services/{s1_id}/visibility",
@@ -174,7 +162,6 @@ def test_master_services_crud_pricing_and_visibility(
     assert client.get(f"/api/v1/services/{s1_id}").status_code == 404
     assert client.get(f"/api/v1/masters/me/services/{s1_id}", headers=headers).status_code == 200
 
-    # Show again and delete s2
     shown = client.patch(
         f"/api/v1/masters/me/services/{s1_id}/visibility",
         headers=headers,
@@ -227,19 +214,16 @@ def test_public_catalog_search_and_master_page(
             "unit": "за работу",
         },
     ).json()
-    # Hide s2 to verify it is excluded from public catalog and public profile
     client.patch(
         f"/api/v1/masters/me/services/{s2['id']}/visibility",
         headers=headers,
         json={"isHidden": True},
     )
 
-    # Categories endpoint works for guest without auth
     cats = client.get("/api/v1/services/categories")
     assert cats.status_code == 200
     assert "Электрика" in cats.json()
 
-    # Search by query ("розетки") and by non-existent query ("паркеты")
     hit = client.get("/api/v1/services?search=розетки")
     assert hit.status_code == 200
     assert hit.json()["pagination"]["total"] == 1
@@ -254,12 +238,10 @@ def test_public_catalog_search_and_master_page(
     assert by_cat.status_code == 200
     assert by_cat.json()["pagination"]["total"] == 1
 
-    # Public service detail works for guest
     detail = client.get(f"/api/v1/services/{s1['id']}")
     assert detail.status_code == 200
     assert detail.json()["title"] == "Замена розетки"
 
-    # Public master page includes services, work samples, and completed works
     fake_master_repo.review_stats[master_id] = (1, 5.0)
     fake_master_repo.completed_works[master_id] = [
         {
@@ -283,3 +265,148 @@ def test_public_catalog_search_and_master_page(
     assert len(pub_data["completedWorks"]) == 1
 
     assert client.get(f"/api/v1/masters/{uuid.uuid4()}").status_code == 404
+
+
+def test_master_profile_and_service_edge_cases(
+    client: TestClient,
+    fake_db: FakeAsyncSession,
+    fake_master_repo: InMemoryMasterRepository,
+    registered_contractor: dict,
+    registered_customer: dict,
+) -> None:
+    headers = auth_headers(registered_contractor["accessToken"])
+    other_headers = auth_headers(registered_customer["accessToken"])
+    master_id = uuid.UUID(registered_contractor["user"]["id"])
+
+    client.put(
+        "/api/v1/masters/me/profile",
+        headers=headers,
+        json={"displayName": "Иван Петров", "city": "Москва", "about": "Старое"},
+    )
+    updated_prof = client.put(
+        "/api/v1/masters/me/profile",
+        headers=headers,
+        json={"displayName": "Иван Мастер", "city": "Казань", "about": "Новое"},
+    )
+    assert updated_prof.status_code == 200
+    assert updated_prof.json()["city"] == "Казань"
+
+    my_prof = client.get("/api/v1/masters/me/profile", headers=headers)
+    assert my_prof.status_code == 200
+    assert my_prof.json()["displayName"] == "Иван Мастер"
+
+    bad_media = client.post(
+        "/api/v1/masters/me/services",
+        headers=headers,
+        json={
+            "title": "Услуга",
+            "category": "Электрика",
+            "description": "Описание",
+            "pricing": "fixed",
+            "price": 500,
+            "samplePhotoMediaId": str(uuid.uuid4()),
+        },
+    )
+    assert bad_media.status_code == 404
+
+    bad_scale = client.post(
+        "/api/v1/masters/me/services",
+        headers=headers,
+        json={
+            "title": "Услуга",
+            "category": "Электрика",
+            "description": "Описание",
+            "pricing": "fixed",
+            "price": "500.123",
+        },
+    )
+    assert bad_scale.status_code == 422
+
+    media_id = uuid.uuid4()
+    fake_master_repo.media_ids.add(media_id)
+    svc = client.post(
+        "/api/v1/masters/me/services",
+        headers=headers,
+        json={
+            "title": "Монтаж люстры",
+            "category": "Электрика",
+            "description": "Повешу люстру",
+            "pricing": "fixed",
+            "price": 1200,
+            "unit": "за работу",
+        },
+    ).json()
+    svc_id = svc["id"]
+
+    assert (
+        client.patch(
+            f"/api/v1/masters/me/services/{svc_id}",
+            headers=headers,
+            json={},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            f"/api/v1/masters/me/services/{svc_id}",
+            headers=headers,
+            json={"price": "10.999"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            f"/api/v1/masters/me/services/{uuid.uuid4()}",
+            headers=headers,
+            json={"title": "Нет"},
+        ).status_code
+        == 404
+    )
+
+    client.put(
+        "/api/v1/masters/me/profile",
+        headers=other_headers,
+        json={"displayName": "Другой", "city": "Москва", "about": ""},
+    )
+    assert (
+        client.patch(
+            f"/api/v1/masters/me/services/{svc_id}",
+            headers=other_headers,
+            json={"title": "Взлом"},
+        ).status_code
+        == 403
+    )
+
+    assert (
+        client.patch(
+            f"/api/v1/masters/me/services/{svc_id}",
+            headers=headers,
+            json={"samplePhotoMediaId": str(uuid.uuid4())},
+        ).status_code
+        == 404
+    )
+
+    full_patch = client.patch(
+        f"/api/v1/masters/me/services/{svc_id}",
+        headers=headers,
+        json={
+            "title": "Монтаж светильников",
+            "category": "Отделка",
+            "description": "Новое описание",
+            "unit": "за час",
+            "sampleCaption": "Готово",
+            "samplePhotoMediaId": str(media_id),
+            "pricing": "agree",
+        },
+    )
+    assert full_patch.status_code == 200
+    p_data = full_patch.json()
+    assert p_data["price"] is None
+    assert p_data["samplePhotoMediaId"] == str(media_id)
+    assert p_data["unit"] == "за час"
+
+    assert client.get(f"/api/v1/services/{uuid.uuid4()}").status_code == 404
+
+    fake_db.users_by_id[master_id].status = UserStatus.SUSPENDED
+    assert client.get(f"/api/v1/services/{svc_id}").status_code == 404
+    assert client.get(f"/api/v1/masters/{master_id}").status_code == 404

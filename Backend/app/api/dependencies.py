@@ -12,7 +12,9 @@ from app.db.session import get_db
 from app.models.enums import UserRole, UserStatus
 from app.models.user import User
 from app.repositories.master_repository import MasterRepository
+from app.repositories.plan_repository import PlanRepository
 from app.repositories.project_repository import ProjectRepository
+from app.repositories.response_repository import ResponseRepository
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -59,3 +61,11 @@ def get_project_repository(db: AsyncSession = Depends(get_db)) -> ProjectReposit
 
 def get_master_repository(db: AsyncSession = Depends(get_db)) -> MasterRepository:
     return MasterRepository(db)
+
+
+def get_response_repository(db: AsyncSession = Depends(get_db)) -> ResponseRepository:
+    return ResponseRepository(db)
+
+
+def get_plan_repository(db: AsyncSession = Depends(get_db)) -> PlanRepository:
+    return PlanRepository(db)
