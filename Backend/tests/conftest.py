@@ -471,6 +471,123 @@ class InMemoryPlanRepository:
         return {sid: self.report_counts.get(sid, 0) for sid in stage_ids}
 
 
+class InMemoryChatRepository:
+    def __init__(
+        self,
+        fake_db: FakeAsyncSession,
+        fake_project_repo: InMemoryProjectRepository,
+        fake_response_repo: InMemoryResponseRepository,
+    ) -> None:
+        self.fake_db = fake_db
+        self.fake_project_repo = fake_project_repo
+        self.fake_response_repo = fake_response_repo
+        self.messages: Dict[uuid.UUID, Any] = {}
+
+    async def get_project_by_id(self, project_id: uuid.UUID) -> Optional[Any]:
+        return self.fake_project_repo.items.get(project_id)
+
+    async def get_response(
+        self,
+        project_id: uuid.UUID,
+        contractor_id: uuid.UUID,
+    ) -> Optional[Any]:
+        return await self.fake_response_repo.get_by_project_and_contractor(
+            project_id,
+            contractor_id,
+        )
+
+    async def list_user_thread_refs(
+        self,
+        *,
+        user_id: uuid.UUID,
+    ) -> List[Tuple[Any, uuid.UUID, Optional[Any]]]:
+        refs: Dict[Tuple[uuid.UUID, uuid.UUID], Tuple[Any, uuid.UUID, Optional[Any]]] = {}
+        for resp in self.fake_response_repo.items.values():
+            proj = self.fake_project_repo.items.get(resp.project_id)
+            if proj and (proj.customer_id == user_id or resp.contractor_id == user_id):
+                refs[(proj.id, resp.contractor_id)] = (proj, resp.contractor_id, resp)
+        for proj in self.fake_project_repo.items.values():
+            if proj.contractor_id is not None and (
+                proj.customer_id == user_id or proj.contractor_id == user_id
+            ):
+                key = (proj.id, proj.contractor_id)
+                if key not in refs:
+                    refs[key] = (proj, proj.contractor_id, None)
+        return list(refs.values())
+
+    async def get_users_map(self, user_ids: List[uuid.UUID]) -> Dict[uuid.UUID, Any]:
+        return {
+            uid: self.fake_db.users_by_id[uid]
+            for uid in user_ids
+            if uid in self.fake_db.users_by_id
+        }
+
+    async def get_thread_stats_for_user(
+        self,
+        *,
+        pairs: List[Tuple[uuid.UUID, uuid.UUID]],
+        current_user_id: uuid.UUID,
+    ) -> Tuple[Dict[Tuple[uuid.UUID, uuid.UUID], Any], Dict[Tuple[uuid.UUID, uuid.UUID], int]]:
+        pair_set = set(pairs)
+        msgs = sorted(self.messages.values(), key=lambda m: m.created_at, reverse=True)
+        last_messages: Dict[Tuple[uuid.UUID, uuid.UUID], Any] = {}
+        unread_counts: Dict[Tuple[uuid.UUID, uuid.UUID], int] = {}
+        for msg in msgs:
+            key = (msg.project_id, msg.contractor_id)
+            if key not in pair_set:
+                continue
+            if key not in last_messages:
+                last_messages[key] = msg
+            if msg.sender_id != current_user_id and not msg.is_read:
+                unread_counts[key] = unread_counts.get(key, 0) + 1
+        return last_messages, unread_counts
+
+    async def list_messages(
+        self,
+        *,
+        project_id: uuid.UUID,
+        contractor_id: uuid.UUID,
+        page: int,
+        page_size: int,
+    ) -> Tuple[List[Any], int]:
+        filtered = [
+            m
+            for m in self.messages.values()
+            if m.project_id == project_id and m.contractor_id == contractor_id
+        ]
+        filtered.sort(key=lambda m: m.created_at)
+        total = len(filtered)
+        start = (page - 1) * page_size
+        return filtered[start : start + page_size], total
+
+    async def create_message(self, message: Any) -> Any:
+        if message.id is None:
+            message.id = uuid.uuid4()
+        if message.created_at is None:
+            message.created_at = utcnow_naive()
+        self.messages[message.id] = message
+        return message
+
+    async def mark_thread_as_read(
+        self,
+        *,
+        project_id: uuid.UUID,
+        contractor_id: uuid.UUID,
+        reader_id: uuid.UUID,
+    ) -> int:
+        marked = 0
+        for msg in self.messages.values():
+            if (
+                msg.project_id == project_id
+                and msg.contractor_id == contractor_id
+                and msg.sender_id != reader_id
+                and not msg.is_read
+            ):
+                msg.is_read = True
+                marked += 1
+        return marked
+
+
 @pytest.fixture()
 def fake_db() -> FakeAsyncSession:
     return FakeAsyncSession()
@@ -500,14 +617,25 @@ def fake_plan_repo() -> InMemoryPlanRepository:
 
 
 @pytest.fixture()
+def fake_chat_repo(
+    fake_db: FakeAsyncSession,
+    fake_project_repo: InMemoryProjectRepository,
+    fake_response_repo: InMemoryResponseRepository,
+) -> InMemoryChatRepository:
+    return InMemoryChatRepository(fake_db, fake_project_repo, fake_response_repo)
+
+
+@pytest.fixture()
 def client(
     fake_db: FakeAsyncSession,
     fake_project_repo: InMemoryProjectRepository,
     fake_master_repo: InMemoryMasterRepository,
     fake_response_repo: InMemoryResponseRepository,
     fake_plan_repo: InMemoryPlanRepository,
+    fake_chat_repo: InMemoryChatRepository,
 ) -> Generator[TestClient, None, None]:
     from app.api.dependencies import (
+        get_chat_repository,
         get_master_repository,
         get_plan_repository,
         get_project_repository,
@@ -526,6 +654,7 @@ def client(
     app.dependency_overrides[get_master_repository] = lambda: fake_master_repo
     app.dependency_overrides[get_response_repository] = lambda: fake_response_repo
     app.dependency_overrides[get_plan_repository] = lambda: fake_plan_repo
+    app.dependency_overrides[get_chat_repository] = lambda: fake_chat_repo
 
     with TestClient(app) as test_client:
         yield test_client
