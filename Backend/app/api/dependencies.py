@@ -11,6 +11,7 @@ from app.core.security import decode_token
 from app.db.session import get_db
 from app.models.enums import UserRole, UserStatus
 from app.models.user import User
+from app.repositories.chat_repository import ChatRepository
 from app.repositories.master_repository import MasterRepository
 from app.repositories.plan_repository import PlanRepository
 from app.repositories.project_repository import ProjectRepository
@@ -69,3 +70,7 @@ def get_response_repository(db: AsyncSession = Depends(get_db)) -> ResponseRepos
 
 def get_plan_repository(db: AsyncSession = Depends(get_db)) -> PlanRepository:
     return PlanRepository(db)
+
+
+def get_chat_repository(db: AsyncSession = Depends(get_db)) -> ChatRepository:
+    return ChatRepository(db)
